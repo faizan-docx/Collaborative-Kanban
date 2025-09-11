@@ -1,0 +1,56 @@
+version: "3.9"
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: kanban-postgres
+    environment:
+      POSTGRES_DB: kanban
+      POSTGRES_USER: kanban
+      POSTGRES_PASSWORD: kanban
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    container_name: kanban-redis
+    ports:
+      - "6379:6379"
+
+  app:
+    build: .
+    container_name: kanban-app
+    depends_on:
+      - db
+      - redis
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      CLIENT_URL: http://localhost:5173
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: kanban
+      DB_USER: kanban
+      DB_PASSWORD: kanban
+      REDIS_URL: redis://redis:6379
+    ports:
+      - "3000:3000"
+
+  client:
+    image: nginx:alpine
+    container_name: kanban-client
+    depends_on:
+      - app
+    ports:
+      - "5173:80"
+    volumes:
+      - ./client/dist:/usr/share/nginx/html:ro
+    command: ["nginx", "-g", "daemon off;"]
+
+volumes:
+  db-data:
+
+

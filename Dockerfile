@@ -12,17 +12,26 @@ COPY package.json package-lock.json* ./
 COPY server/package.json server/package-lock.json* ./server/
 COPY client/package.json client/package-lock.json* ./client/
 
-RUN npm ci --only=production
+# install root tool deps (concurrently only)
+RUN npm ci
+
+# install server and client deps
+WORKDIR /app/server
+RUN npm ci
+WORKDIR /app/client
+RUN npm ci
+WORKDIR /app
 
 # Rebuild the source code only when needed
 FROM base AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/server/node_modules ./server/node_modules
+COPY --from=deps /app/client/node_modules ./client/node_modules
 COPY . .
 
 # Build the client
 WORKDIR /app/client
-RUN npm ci
 RUN npm run build
 
 # Production image, copy all the files and run the app
@@ -40,6 +49,7 @@ COPY --from=builder /app/server ./server
 COPY --from=builder /app/client/dist ./client/dist
 COPY --from=builder /app/package.json ./
 COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/server/node_modules ./server/node_modules
 
 # Set ownership
 RUN chown -R nodejs:nodejs /app
@@ -50,6 +60,7 @@ EXPOSE 3000
 
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
+ENV CLIENT_URL="http://localhost:3000"
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
