@@ -1,29 +1,23 @@
 const { Sequelize } = require('sequelize');
 
 // Prefer SQLite by default for local dev unless Postgres is explicitly configured
-const hasDbUrl = typeof process.env.DB_URL === 'string' && /^postgres/i.test(process.env.DB_URL);
-const hasDbHost = [process.env.DB_HOST, process.env.DB_NAME, process.env.DB_USER]
-  .every((v) => typeof v === 'string' && v.trim().length > 0);
+const isValidPostgresUrl = (value) => {
+  if (typeof value !== 'string') return false;
+  // Accept postgres:// or postgresql://
+  return /^(postgres(ql)?:)\/\//i.test(value.trim());
+};
+const hasDbUrl = isValidPostgresUrl(process.env.DB_URL);
 const forceSqlite = process.env.FORCE_SQLITE === '1';
 
 let sequelize;
 
-if (!forceSqlite && (hasDbUrl || hasDbHost)) {
+// Use Postgres only when an explicit, valid DB_URL is provided.
+if (!forceSqlite && hasDbUrl) {
   sequelize = new Sequelize(
-    process.env.DB_URL || {
-      host: process.env.DB_HOST,
-      port: process.env.DB_PORT,
-      database: process.env.DB_NAME,
-      username: process.env.DB_USER,
-      password: process.env.DB_PASSWORD,
-      dialect: 'postgres',
+    process.env.DB_URL,
+    {
       logging: process.env.NODE_ENV === 'development' ? console.log : false,
-      pool: {
-        max: 5,
-        min: 0,
-        acquire: 30000,
-        idle: 10000
-      }
+      pool: { max: 5, min: 0, acquire: 30000, idle: 10000 }
     }
   );
 } else {
